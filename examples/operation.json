@@ -1,0 +1,13 @@
+{
+  "command": "log_delivery_outcome",
+  "payload": {
+    "delivery": "DL-400",
+    "notice": "HN-41",
+    "member": "HM-101",
+    "notice_revision": 1,
+    "delivery_revision": 1,
+    "day": 22,
+    "outcome": "bounce"
+  },
+  "expected_generation": 1
+}
