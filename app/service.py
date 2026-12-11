@@ -2,6 +2,7 @@ from app import deltas, feedback, inventory, journal, observability, policies, r
 from app.access import Actor
 from app.db import Store
 from app.domain.contracts import COMMANDS, DEMOS, OTHER_POLICY, POLICY, PROFILE, RECORDS
+from app.domain.renewal import build_roster
 from app.errors import BusinessError
 from app.jsoncodec import integer, object_value
 import platform
@@ -50,6 +51,54 @@ class CatalogService:
             if observe:
                 result["impression_id"] = feedback.expose(db, actor.name, result["generation"], result)
             return result
+
+    def roster(self, actor, payload):
+        """Household delivery roster (投递排班清单) for the seven-item scenario."""
+        actor.require("search")
+        payload = object_value(payload if isinstance(payload, dict) else {}, "roster query")
+        with self.store.transaction() as db:
+            current = releases.active(db)
+            if current is None:
+                raise BusinessError("Publish a catalog before reading the roster")
+            rows = releases.checked_snapshot(db, current)
+            policy = policies.get(db, current["revision"])
+            try:
+                result = build_roster(
+                    [body for _, _, body in rows],
+                    member=payload.get("member") or payload.get("household") or payload.get("member_id"),
+                    day=payload.get("day", policy.get("day", 22)),
+                    policy=policy,
+                    actor=payload.get("actor") or actor.name,
+                    notice_ids=payload.get("notice_ids"),
+                    topic=payload.get("topic"),
+                    text=payload.get("text"),
+                    duty=payload.get("duty"),
+                )
+            except ValueError as error:
+                raise BusinessError(str(error)[:300]) from error
+            return {**result, "generation": current["generation"], "revision": current["revision"],
+                    "snapshot": current["checksum"]}
+
+    def renewal_demo(self):
+        from app.domain.renewal import narrative_report
+        return narrative_report()
+
+    def seed_renewal(self, actor):
+        """Load the canonical seven-item household scenario and publish it."""
+        self.seed()
+        from app.domain.renewal import RENEWAL_POLICY, scenario_records
+        with self.store.transaction(write=True) as db:
+            current = releases.active(db)
+            events = [{"id": row["id"], "sequence": 1, "record": row}
+                      for row in scenario_records(small_count=6)]
+            ingested = inventory.ingest(db, events)
+            revision = policies.stage(db, RENEWAL_POLICY, actor.name)["revision"]
+            release = releases.publish(db, revision, current["generation"], actor.name,
+                                        "renewal-seed")
+            journal.append(db, actor.name, "renewal-seed", release["generation"],
+                           {"accepted": ingested["accepted"], "duplicates": ingested["duplicates"]})
+            return {"created": True, "generation": release["generation"], "revision": revision,
+                    "accepted": len(ingested["accepted"]), "duplicates": len(ingested["duplicates"])}
 
     def preview(self, actor, payload):
         actor.require("preview")

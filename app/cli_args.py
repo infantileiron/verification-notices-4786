@@ -20,6 +20,10 @@ def parser():
     search = commands.add_parser("search", help="Run a query from JSON")
     search.add_argument("input")
     search.add_argument("--observe", action="store_true")
+    roster = commands.add_parser("roster", help="Build the household delivery roster from JSON")
+    roster.add_argument("input")
+    commands.add_parser("renewal-demo", help="Run the day-22→24→26 renewal roster narrative")
+    commands.add_parser("renewal-seed", help="Seed and publish the seven-item renewal scenario")
     preview = commands.add_parser("preview", help="Preview a staged policy on a draft snapshot")
     preview.add_argument("input")
     for name in ("ingest", "stage", "publish", "rollback", "operate"):

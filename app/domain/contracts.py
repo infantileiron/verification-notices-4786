@@ -23,5 +23,10 @@ MAIN = {"text": "membership", "day": 22}
 DEMOS = [(MAIN, "HN-41"), ({"text": "maintenance", "day": 22}, "HN-75"),
          ({"text": "membership", "day": 9}, None), ({"text": "other", "day": 22}, None)]
 COMMANDS = {"log_delivery_outcome": "对同一住户、政策和修订登记送达渠道的确认或退回。",
-            "send_policy_copy": "按当日方案和住户渠道登记一条当前版新投递。"}
+            "send_policy_copy": "按当日方案和住户渠道登记一条当前版新投递。",
+            "file_supplement_application": "柜台凭同一张补投申请登记一次补投；同申请号重试不新增投递。",
+            "file_renewal_supplement": "续租缴费单补投申请（file_supplement_application 的别名）。"}
 PUBLISHER_COMMANDS = set(COMMANDS)
+# Counter windows may read the roster through the search permission; filing a
+# supplement still requires the publisher/workflow write authority below.
+VIEWER_COMMANDS: set[str] = set()

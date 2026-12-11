@@ -43,6 +43,10 @@ def command_handler(args, service, actor):
                 signal.signal(signal.SIGTERM, previous_handler)
     if command in {"seed", "profile", "demo", "status"}:
         return getattr(service, command)()
+    if command == "renewal-demo":
+        return service.renewal_demo()
+    if command == "renewal-seed":
+        return service.seed_renewal(actor)
     if command == "releases":
         return service.info(actor)
     if command == "deltas":
@@ -54,6 +58,8 @@ def command_handler(args, service, actor):
     body = input_file(args.input)
     if command == "search":
         return service.search(actor, body, args.observe)
+    if command == "roster":
+        return service.roster(actor, body)
     if command == "preview":
         return service.preview(actor, body)
     if command == "feedback":

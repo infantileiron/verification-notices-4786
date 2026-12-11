@@ -46,6 +46,12 @@ def query_integer(query, field, default=None, optional=False):
 def dispatch_get(service, actor, path, query):
     if path == "/v1/profile":
         return service.profile()
+    if path == "/v1/roster":
+        member = query.get("member") or query.get("household") or query.get("member_id")
+        return service.roster(actor, {"member": member,
+                                     "day": query_integer(query, "day", 22),
+                                     "topic": query.get("topic"),
+                                     "text": query.get("text")})
     if path == "/v1/releases":
         return service.info(actor)
     if path == "/v1/deltas":
@@ -61,6 +67,8 @@ def dispatch_get(service, actor, path, query):
 def dispatch_post(service, actor, path, payload, key):
     if path == "/v1/search":
         return service.search(actor, payload.get("query"), payload.get("observe", False))
+    if path == "/v1/roster":
+        return service.roster(actor, payload)
     if path == "/v1/preview":
         return service.preview(actor, payload)
     if path == "/v1/feedback":

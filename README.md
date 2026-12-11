@@ -21,6 +21,45 @@ python3 -m app deltas --limit 4
 python3 -m unittest
 ```
 
+## 续租缴费单投递排班（第 22 天七件场景）
+
+`app/domain/renewal.py` 实现同一户七张续租缴费单的排班清单，并由
+`app/domain/cadence.py` 的链接感知排序兜底：单号只供认件，排班顺序只按
+事件日与补投联上的原退件号显式链接，绝不按号码大小排序。
+
+- 第 22 天六件邮寄退件后当天网信补发，每张补投联指回各自原退件联；网信等
+  两天回音，六件下次投递日均为第 24 天，排班“上次投递凭证”各自指向本件
+  补投联。换号后补投联号码小于原退件号的件数无论为 2、4 还是 6，结论不变。
+- 第 22 天柜台再办六件中任何一件，`operate`/排班闸门都当场退回（`cadence`
+  错误，HTTP 400 / CLI 退出码 2）。
+- 第七件的邮寄退件联与网信发出联同为第 22 天且互无前单、交接先后不可考；
+  等待时长由值班室 `duty_decision`（或 roster 的 `duty` 参数）决定，示例
+  决定放行日为第 23 天，柜台只按排班日期放行；无决定时沿用两天窗口（第 24 天）。
+- 第 24 天仍无回音的一件可办补投；同一补投申请在两个窗口并发或丢答复重试时，
+  凭幂等申请键只生成一张补投联、两处拿到同一凭证；新网信第 24 天发出后，
+  再查该件应等到第 26 天。
+- 两个窗口并发取七件排班、各十次，单次取单远低于 40 毫秒（见
+  `tests/test_renewal_roster.py`，含纯领域、SQLite 服务与 HTTP 三条路径）。
+
+一键演示完整叙事（纯内存，不需要数据库）：
+
+```sh
+python3 -m app renewal-demo
+```
+
+在 SQLite 库中装入并发布该场景后，可用排班接口/命令取单：
+
+```sh
+export CATALOG_DB=data/renewal.sqlite3
+python3 -m app renewal-seed
+python3 -m app --role publisher roster examples/renewal-roster.json
+python3 -m app --role publisher operate examples/renewal-operation-day24.json --key BA-24-RN01
+```
+
+HTTP 对应 `GET /v1/roster?member=HM-REN22&day=22` 与 `POST /v1/roster`；
+补投申请仍走 `POST /v1/operate`（`command=file_supplement_application`），
+并用 `Idempotency-Key` 携带补投申请号。
+
 正常样例首条结果为 `HN-41`。异常样例命令报告结构化输入错误。
 可在已配置 pytest 的测试环境中运行 `pytest -q`。
 
@@ -70,7 +109,9 @@ app/                  Python 应用入口、命令和 HTTP 服务
     contracts.py    项目约定、演示数据和可用操作
     engine.py       在线检索、推荐或答案选择
     workflow.py     业务变更校验及生成记录变更
-    cadence.py       查询和写入共用的业务规则
+    cadence.py      查询和写入共用的送达节奏与链接感知排序
+    renewal.py      续租缴费单七件排班、值班室决定与幂等补投台账
+    roster.py       renewal 排班 API 的别名导出
 tests/               unittest 业务规则、并发、发布与端到端测试
 examples/            正常查询、异常查询和上线操作 JSON
 docs/                HTTP 合约和发布运行说明

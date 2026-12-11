@@ -1,0 +1,13 @@
+{
+  "command": "file_supplement_application",
+  "payload": {
+    "notice": "RN-01",
+    "member": "HM-REN22",
+    "notice_revision": 1,
+    "day": 24,
+    "channel": "online",
+    "delivery": "DL-2401",
+    "application_id": "BA-24-RN01"
+  },
+  "expected_generation": 2
+}
